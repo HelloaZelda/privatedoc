@@ -41,6 +41,13 @@ export function Header({ lang = 'zh' }: { lang?: 'zh' | 'en' }) {
           {/* Action Center */}
           <div className="flex items-center space-x-2 sm:space-x-2.5">
             <Link
+              href="/blog"
+              className="inline-flex items-center px-2.5 py-1.5 rounded-full border border-zinc-200/80 bg-zinc-50/80 hover:bg-zinc-100/80 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition-all active:scale-95"
+            >
+              {isEn ? 'Blog' : '技术专栏'}
+            </Link>
+
+            <Link
               href={isEn ? '/' : '/en'}
               className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-full border border-zinc-200/80 bg-zinc-50/80 hover:bg-zinc-100/80 text-zinc-600 hover:text-zinc-900 text-xs font-mono font-medium transition-all active:scale-95"
               title={isEn ? '切换为中文' : 'Switch to English'}

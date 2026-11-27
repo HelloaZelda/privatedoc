@@ -30,6 +30,14 @@ import {
   convertJsonToYaml,
   convertYamlToJson,
   convertHtmlToMarkdown,
+  convertExcelToCsv,
+  convertExcelToJson,
+  convertExcelToMarkdown,
+  convertCsvToExcel,
+  convertJsonToExcel,
+  mergePdfs,
+  splitPdfToZip,
+  zipDataUrls,
 } from '@/lib/multi-converter';
 import { convertPdfToMarkdown } from '@/lib/pdf-to-markdown';
 import { parseMarkdownToHtml, exportElementToPdf } from '@/lib/markdown-to-pdf';
@@ -42,6 +50,7 @@ interface UniversalWorkspaceProps {
 export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorkspaceProps) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [availableTargets, setAvailableTargets] = useState<ConversionPair[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<ConversionPair | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -77,22 +86,24 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const droppedFile = e.dataTransfer.files?.[0];
-    if (droppedFile) {
-      onFileChosen(droppedFile);
+    const droppedFiles = Array.from(e.dataTransfer.files || []);
+    if (droppedFiles.length > 0) {
+      onFilesChosen(droppedFiles);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const chosen = e.target.files?.[0];
-    if (chosen) {
-      onFileChosen(chosen);
+    const chosenFiles = Array.from(e.target.files || []);
+    if (chosenFiles.length > 0) {
+      onFilesChosen(chosenFiles);
     }
   };
 
-  const onFileChosen = (chosenFile: File) => {
+  const onFilesChosen = (chosenFiles: File[]) => {
+    const chosenFile = chosenFiles[0];
     setError(null);
     setFile(chosenFile);
+    setExtraFiles(chosenFiles);
     setResultContent('');
     setResultImages([]);
     setResultBlob(null);
@@ -105,7 +116,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
       const isMatching = matches.some((m) => m.slug === lockedPair.slug);
       if (isMatching) {
         setSelectedTarget(lockedPair);
-        executeConversion(chosenFile, lockedPair);
+        executeConversion(chosenFile, lockedPair, chosenFiles);
         return;
       }
     }
@@ -115,15 +126,16 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
       setSelectedTarget(defaultTarget);
       // Auto execute if only one conversion target exists
       if (matches.length === 1) {
-        executeConversion(chosenFile, defaultTarget);
+        executeConversion(chosenFile, defaultTarget, chosenFiles);
       }
     } else {
       setSelectedTarget(null);
-      setError(`当前格式暂未支持。支持格式包括：PDF, Word, CSV, JSON, Markdown, PNG, JPG, WebP`);
+      setError(`当前格式暂未支持。支持格式包括：PDF, Word, Excel (.xlsx), CSV, JSON, Markdown, PNG, JPG, WebP`);
     }
   };
 
-  const executeConversion = async (targetFile: File, target: ConversionPair) => {
+  const executeConversion = async (targetFile: File, target: ConversionPair, allFiles?: File[]) => {
+    const batchFiles = allFiles && allFiles.length > 0 ? allFiles : extraFiles.length > 0 ? extraFiles : [targetFile];
     setIsProcessing(true);
     setStatusText(`正在本地处理为 ${target.to}...`);
     setError(null);
@@ -187,8 +199,31 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
         const text = await targetFile.text();
         const json = await convertYamlToJson(text);
         setResultContent(json);
+      } else if (target.slug === 'xlsx-to-csv') {
+        const csv = await convertExcelToCsv(targetFile);
+        setResultContent(csv);
+      } else if (target.slug === 'xlsx-to-json') {
+        const json = await convertExcelToJson(targetFile);
+        setResultContent(json);
+      } else if (target.slug === 'xlsx-to-markdown') {
+        const md = await convertExcelToMarkdown(targetFile);
+        setResultContent(md);
+      } else if (target.slug === 'csv-to-xlsx') {
+        const text = await targetFile.text();
+        const blob = await convertCsvToExcel(text);
+        setResultBlob(blob);
+      } else if (target.slug === 'json-to-xlsx') {
+        const text = await targetFile.text();
+        const blob = await convertJsonToExcel(text);
+        setResultBlob(blob);
+      } else if (target.slug === 'pdf-merge') {
+        const blob = await mergePdfs(batchFiles, (msg) => setStatusText(msg));
+        setResultBlob(blob);
+      } else if (target.slug === 'pdf-split') {
+        const res = await splitPdfToZip(targetFile, (msg) => setStatusText(msg));
+        setResultBlob(res.blob);
       } else if (target.slug === 'images-to-pdf') {
-        const blob = await convertImagesToPdf([targetFile]);
+        const blob = await convertImagesToPdf(batchFiles);
         setResultBlob(blob);
       }
     } catch (err: unknown) {
@@ -199,14 +234,38 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (resultBlob && selectedTarget) {
       const url = URL.createObjectURL(resultBlob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${file?.name.replace(/\.[^/.]+$/, '') || 'converted'}${selectedTarget.toExt}`;
+      const base =
+        extraFiles.length > 1 && selectedTarget.slug === 'pdf-merge'
+          ? 'merged_document'
+          : file?.name.replace(/\.[^/.]+$/, '') || 'converted';
+      a.download = `${base}${selectedTarget.toExt}`;
       a.click();
       URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (resultImages.length > 1 && selectedTarget) {
+      const base = file?.name.replace(/\.[^/.]+$/, '') || 'pages';
+      const zipBlob = await zipDataUrls(resultImages, base, '.png');
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${base}_images.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (resultImages.length === 1 && selectedTarget) {
+      const a = document.createElement('a');
+      a.href = resultImages[0];
+      a.download = `${file?.name.replace(/\.[^/.]+$/, '') || 'image'}${selectedTarget.toExt}`;
+      a.click();
       return;
     }
 
@@ -235,6 +294,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
 
   const resetAll = () => {
     setFile(null);
+    setExtraFiles([]);
     setAvailableTargets([]);
     if (!lockedPair) {
       setSelectedTarget(null);
@@ -330,6 +390,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
             <input
               ref={fileInputRef}
               type="file"
+              multiple={!lockedPair || lockedPair.slug === 'pdf-merge' || lockedPair.slug === 'images-to-pdf'}
               accept={lockedPair ? lockedPair.fromExt.join(',') : undefined}
               onChange={handleFileChange}
               className="hidden"
@@ -381,6 +442,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
                   <>
                     <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.PDF</span>
                     <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.DOCX</span>
+                    <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.XLSX</span>
                     <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.MD</span>
                     <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.CSV</span>
                     <span className="px-2.5 py-1 rounded-lg bg-zinc-100/90 border border-zinc-200/90 font-semibold shadow-3xs">.WEBP</span>
@@ -492,7 +554,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
               <div className="flex items-center space-x-2.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span className="text-xs font-bold text-zinc-900 font-mono">
-                  {file?.name} → {selectedTarget?.name}
+                  {extraFiles.length > 1 ? `${extraFiles.length} 个文件` : file?.name} → {selectedTarget?.name}
                 </span>
               </div>
 
@@ -520,7 +582,15 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
                   onClick={handleDownload}
                   className="inline-flex items-center space-x-2 pl-4 pr-2.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-xs active:scale-95 transition-all"
                 >
-                  <span>{isEn ? `Download (${selectedTarget?.toExt})` : `下载 (${selectedTarget?.toExt})`}</span>
+                  <span>
+                    {resultImages.length > 1
+                      ? isEn
+                        ? `Download All (.zip)`
+                        : `打包下载全部 (.zip)`
+                      : isEn
+                      ? `Download (${selectedTarget?.toExt})`
+                      : `下载 (${selectedTarget?.toExt})`}
+                  </span>
                   <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center">
                     <Download className="w-3 h-3 text-white" />
                   </span>

@@ -305,4 +305,132 @@ export function convertHtmlToMarkdown(htmlStr: string): string {
   return nodeToMd(doc.body).trim();
 }
 
+// 13. Excel (.xlsx / .xls) to CSV
+export async function convertExcelToCsv(file: File): Promise<string> {
+  const XLSX = await import('xlsx');
+  const arrayBuffer = await file.arrayBuffer();
+  const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) throw new Error('Excel 文件中未找到有效工作表');
+  const worksheet = workbook.Sheets[firstSheetName];
+  return XLSX.utils.sheet_to_csv(worksheet);
+}
+
+// 14. Excel (.xlsx / .xls) to JSON
+export async function convertExcelToJson(file: File): Promise<string> {
+  const XLSX = await import('xlsx');
+  const arrayBuffer = await file.arrayBuffer();
+  const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) throw new Error('Excel 文件中未找到有效工作表');
+  const worksheet = workbook.Sheets[firstSheetName];
+  const json = XLSX.utils.sheet_to_json(worksheet);
+  return JSON.stringify(json, null, 2);
+}
+
+// 15. Excel (.xlsx / .xls) to Markdown Table
+export async function convertExcelToMarkdown(file: File): Promise<string> {
+  const csv = await convertExcelToCsv(file);
+  return convertCsvToMarkdownTable(csv);
+}
+
+// 16. CSV to Excel (.xlsx)
+export async function convertCsvToExcel(csvContent: string): Promise<Blob> {
+  const XLSX = await import('xlsx');
+  const parsed = Papa.parse<string[]>(csvContent.trim(), { skipEmptyLines: true });
+  const worksheet = XLSX.utils.aoa_to_sheet(parsed.data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
+  const out = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  return new Blob([out], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+// 17. JSON to Excel (.xlsx)
+export async function convertJsonToExcel(jsonContent: string): Promise<Blob> {
+  const XLSX = await import('xlsx');
+  const data = JSON.parse(jsonContent);
+  const rows = Array.isArray(data) ? data : [data];
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
+  const out = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  return new Blob([out], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+// 18. Merge multiple PDFs into a single PDF
+export async function mergePdfs(
+  files: File[],
+  onProgress?: (msg: string) => void
+): Promise<Blob> {
+  const { PDFDocument } = await import('pdf-lib');
+  const mergedPdf = await PDFDocument.create();
+
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.(`正在合并第 ${i + 1}/${files.length} 个 PDF: ${files[i].name}`);
+    const bytes = await files[i].arrayBuffer();
+    const pdf = await PDFDocument.load(bytes);
+    const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+    copiedPages.forEach((page) => mergedPdf.addPage(page));
+  }
+
+  onProgress?.('正在生成合并后的 PDF 二进制流...');
+  const mergedBytes = await mergedPdf.save();
+  return new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
+}
+
+// 19. Split single PDF into per-page PDFs packaged as ZIP
+export async function splitPdfToZip(
+  file: File,
+  onProgress?: (msg: string) => void
+): Promise<{ blob: Blob; pageCount: number }> {
+  const { PDFDocument } = await import('pdf-lib');
+  const JSZip = (await import('jszip')).default;
+
+  onProgress?.('正在读取 PDF 页面结构...');
+  const bytes = await file.arrayBuffer();
+  const srcPdf = await PDFDocument.load(bytes);
+  const pageCount = srcPdf.getPageCount();
+  const zip = new JSZip();
+  const baseName = file.name.replace(/\.[^/.]+$/, '');
+
+  for (let i = 0; i < pageCount; i++) {
+    onProgress?.(`正在拆分第 ${i + 1}/${pageCount} 页...`);
+    const singlePdf = await PDFDocument.create();
+    const [copiedPage] = await singlePdf.copyPages(srcPdf, [i]);
+    singlePdf.addPage(copiedPage);
+    const pdfBytes = await singlePdf.save();
+    zip.file(`${baseName}_page_${String(i + 1).padStart(3, '0')}.pdf`, pdfBytes);
+  }
+
+  onProgress?.('正在打包为 ZIP 压缩包...');
+  const blob = await zip.generateAsync({ type: 'blob' });
+  return { blob, pageCount };
+}
+
+// 20. Package DataURL images into a single ZIP archive
+export async function zipDataUrls(
+  dataUrls: string[],
+  baseName: string,
+  ext: string = '.png'
+): Promise<Blob> {
+  const JSZip = (await import('jszip')).default;
+  const zip = new JSZip();
+
+  dataUrls.forEach((dataUrl, idx) => {
+    const base64Data = dataUrl.split(',')[1];
+    if (base64Data) {
+      zip.file(`${baseName}_page_${String(idx + 1).padStart(3, '0')}${ext}`, base64Data, {
+        base64: true,
+      });
+    }
+  });
+
+  return zip.generateAsync({ type: 'blob' });
+}
+
+
 

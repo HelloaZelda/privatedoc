@@ -20,6 +20,9 @@ export function Footer() {
             <Link href="/" className="hover:text-zinc-900 transition-colors">
               首页
             </Link>
+            <Link href="/blog" className="hover:text-zinc-900 transition-colors font-medium">
+              技术专栏
+            </Link>
             <Link href="/about" className="hover:text-zinc-900 transition-colors">
               关于我们
             </Link>
