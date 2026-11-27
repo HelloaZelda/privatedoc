@@ -19,32 +19,31 @@ const SITE_URL = 'https://irisproject.dpdns.org';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: '本地文转 (LocalDoc) — 100% 浏览器本地运算，零上传文档转换工具',
+  title: 'LocalDoc — 100% Client-Side File Converter',
   description:
-    '极速、安全的纯前端离线文档格式互转站。支持 PDF 转 Markdown、Markdown 转 PDF、Word 转 Markdown、CSV 转 Markdown 表格、图片转 PDF。全程在浏览器内存中运行，零服务器上传，保护企业与商业隐私。',
+    'Fast, private, in-browser file converter. Convert PDF, Word, Excel, Markdown, CSV, JSON, and images locally with zero server uploads.',
   keywords: [
-    '本地文转',
-    'PDF转Markdown',
-    'Markdown转PDF',
-    'Word转Markdown',
-    'CSV转Markdown表格',
-    '离线文档转换',
-    '隐私保护文件转换',
-    '免上传PDF工具',
+    'LocalDoc',
+    'PDF to Markdown',
+    'Excel to CSV',
+    'Merge PDF',
+    'Split PDF',
+    'Client-side file converter',
+    'Offline document converter',
   ],
-  authors: [{ name: 'LocalDoc Team' }],
+  authors: [{ name: 'LocalDoc' }],
   openGraph: {
-    title: '本地文转 (LocalDoc) — 100% 浏览器本地运算，绝不上传服务器',
-    description: '文档格式转换无需上传云端。本地 WebAssembly 内存极速秒转，断网可用，绝密隐私保证。',
+    title: 'LocalDoc — 100% Client-Side File Converter',
+    description: 'Convert documents, spreadsheets, and images directly in your browser. Zero uploads.',
     url: SITE_URL,
-    siteName: '本地文转 LocalDoc',
-    locale: 'zh_CN',
+    siteName: 'LocalDoc',
+    locale: 'en_US',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '本地文转 (LocalDoc) — 100% 浏览器本地运算',
-    description: '文档格式转换无需上传云端。本地 WebAssembly 内存极速秒转，断网可用。',
+    title: 'LocalDoc — 100% Client-Side File Converter',
+    description: 'In-browser document & image converter. Zero server uploads.',
   },
   alternates: {
     canonical: SITE_URL,
@@ -54,9 +53,6 @@ export const metadata: Metadata = {
     { rel: 'icon', url: '/icon.svg', type: 'image/svg+xml' },
     { rel: 'apple-touch-icon', url: '/icon.svg' },
   ],
-  other: {
-    'google-adsense-account': 'ca-pub-1769420671918341',
-  },
 };
 
 export default function RootLayout({
@@ -64,44 +60,29 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const adsenseClientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-1769420671918341';
+  const adsterraSocialSrc = process.env.NEXT_PUBLIC_ADSTERRA_SOCIAL_SRC;
 
-  // Google 搜索结构化数据 (JSON-LD WebApplication)
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: '本地文转 LocalDoc',
+    name: 'LocalDoc',
     url: SITE_URL,
-    description: '100% 浏览器本地运行的隐私文档格式转换工具，零服务器上传，离线可用。',
-    applicationCategory: 'BusinessApplication, DeveloperApplication, UtilityApplication',
+    description: '100% client-side file converter running locally in the browser.',
+    applicationCategory: 'UtilityApplication',
     operatingSystem: 'All Modern Browsers',
     offers: {
       '@type': 'Offer',
       price: '0',
-      priceCurrency: 'CNY',
+      priceCurrency: 'USD',
     },
-    featureList: [
-      '100% 纯前端离线计算',
-      'PDF 转 Markdown',
-      'Markdown 转 PDF',
-      'Word (DOCX) 转 Markdown',
-      'CSV 转 Markdown 表格',
-      '多图合成 PDF',
-    ],
   };
 
   return (
     <html
-      lang="zh-CN"
+      lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <meta name="google-adsense-account" content="ca-pub-1769420671918341" />
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1769420671918341"
-          crossOrigin="anonymous"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -111,6 +92,9 @@ export default function RootLayout({
         {children}
         <Analytics />
         <SpeedInsights />
+        {adsterraSocialSrc && (
+          <Script src={adsterraSocialSrc} strategy="afterInteractive" />
+        )}
         <Script
           id="register-sw"
           strategy="afterInteractive"

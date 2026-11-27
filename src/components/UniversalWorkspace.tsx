@@ -47,7 +47,7 @@ interface UniversalWorkspaceProps {
   lang?: 'zh' | 'en';
 }
 
-export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorkspaceProps) {
+export function UniversalWorkspace({ initialSlug, lang = 'en' }: UniversalWorkspaceProps) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
@@ -130,14 +130,14 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
       }
     } else {
       setSelectedTarget(null);
-      setError(`当前格式暂未支持。支持格式包括：PDF, Word, Excel (.xlsx), CSV, JSON, Markdown, PNG, JPG, WebP`);
+      setError(`Unsupported format. Supported: PDF, DOCX, XLSX, CSV, JSON, YAML, MD, PNG, JPG, WebP`);
     }
   };
 
   const executeConversion = async (targetFile: File, target: ConversionPair, allFiles?: File[]) => {
     const batchFiles = allFiles && allFiles.length > 0 ? allFiles : extraFiles.length > 0 ? extraFiles : [targetFile];
     setIsProcessing(true);
-    setStatusText(`正在本地处理为 ${target.to}...`);
+    setStatusText(`Converting to ${target.to}...`);
     setError(null);
 
     try {
@@ -228,7 +228,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
       }
     } catch (err: unknown) {
       console.error(err);
-      setError(err instanceof Error ? err.message : '转换发生异常，请检查文件格式。');
+      setError(err instanceof Error ? err.message : 'Conversion failed. Please check the file format.');
     } finally {
       setIsProcessing(false);
     }
@@ -469,7 +469,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
                 <div>
                   <h4 className="text-sm font-bold text-zinc-900">{file.name}</h4>
                   <p className="text-xs font-mono text-zinc-500">
-                    {(file.size / 1024).toFixed(1)} KB · 待处理
+                    {(file.size / 1024).toFixed(1)} KB · Ready
                   </p>
                 </div>
               </div>
@@ -526,8 +526,8 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto mb-4 shadow-3xs">
               <Sparkles className="w-6 h-6 text-emerald-600 animate-spin" />
             </div>
-            <h4 className="text-base font-bold text-zinc-900 mb-1">{statusText || '正在本地沙箱中运算...'}</h4>
-            <p className="text-xs text-zinc-400 font-mono">100% Client-Side WebAssembly Processing</p>
+            <h4 className="text-base font-bold text-zinc-900 mb-1">{statusText || 'Processing locally...'}</h4>
+            <p className="text-xs text-zinc-400 font-mono">100% Client-Side Processing</p>
           </div>
         </div>
       )}
@@ -540,7 +540,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
             <p className="font-semibold text-xs sm:text-sm">{error}</p>
           </div>
           <button onClick={() => setError(null)} className="text-xs underline font-medium">
-            关闭
+            Close
           </button>
         </div>
       )}
@@ -554,7 +554,7 @@ export function UniversalWorkspace({ initialSlug, lang = 'zh' }: UniversalWorksp
               <div className="flex items-center space-x-2.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span className="text-xs font-bold text-zinc-900 font-mono">
-                  {extraFiles.length > 1 ? `${extraFiles.length} 个文件` : file?.name} → {selectedTarget?.name}
+                  {extraFiles.length > 1 ? `${extraFiles.length} files` : file?.name} → {selectedTarget ? `${selectedTarget.from} to ${selectedTarget.to}` : ''}
                 </span>
               </div>
 

@@ -3,50 +3,49 @@
 import React, { useEffect, useRef } from 'react';
 
 interface AdSlotProps {
-  adSenseSlot?: string;
+  adsterraKey?: string;
   className?: string;
 }
 
 export function AdSenseSlot({
-  adSenseSlot,
+  adsterraKey,
   className = '',
 }: AdSlotProps) {
-  const adRef = useRef<HTMLModElement>(null);
-  const clientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-1769420671918341';
+  const containerRef = useRef<HTMLDivElement>(null);
+  const key = adsterraKey || process.env.NEXT_PUBLIC_ADSTERRA_KEY;
 
   useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        // @ts-expect-error adsbygoogle window global
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      }
-    } catch {
-      // Ignore if AdSense blocked by adblocker
-    }
-  }, []);
+    if (!key || !containerRef.current) return;
+
+    const el = containerRef.current;
+    el.innerHTML = '';
+
+    const configScript = document.createElement('script');
+    configScript.type = 'text/javascript';
+    configScript.text = `atOptions = { 'key' : '${key}', 'format' : 'iframe', 'height' : 90, 'width' : 728, 'params' : {} };`;
+
+    const invokeScript = document.createElement('script');
+    invokeScript.type = 'text/javascript';
+    invokeScript.src = `//www.highperformanceformat.com/${key}/invoke.js`;
+    invokeScript.async = true;
+
+    el.appendChild(configScript);
+    el.appendChild(invokeScript);
+
+    return () => {
+      el.innerHTML = '';
+    };
+  }, [key]);
+
+  if (!key) return null;
 
   return (
     <div className={`w-full max-w-5xl mx-auto my-8 ${className}`}>
-      <div className="rounded-2xl border border-zinc-200/90 bg-white p-3 sm:p-4 shadow-2xs overflow-hidden text-center">
-        <div className="flex items-center justify-between border-b border-zinc-100 pb-1.5 mb-2.5">
-          <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-400">
-            Advertisement
-          </span>
-          <span className="text-[10px] font-mono text-zinc-300">
-            Google Ad
-          </span>
-        </div>
-        <div className="min-h-[90px] sm:min-h-[100px] flex items-center justify-center overflow-hidden w-full">
-          <ins
-            ref={adRef}
-            className="adsbygoogle"
-            style={{ display: 'block', minHeight: '90px', width: '100%' }}
-            data-ad-client={clientId}
-            data-ad-slot={adSenseSlot || undefined}
-            data-ad-format="auto"
-            data-full-width-responsive="true"
-          />
-        </div>
+      <div className="rounded-2xl border border-zinc-200/80 bg-white p-3 flex flex-col items-center justify-center overflow-hidden">
+        <div
+          ref={containerRef}
+          className="min-h-[90px] w-full flex items-center justify-center overflow-x-auto"
+        />
       </div>
     </div>
   );
