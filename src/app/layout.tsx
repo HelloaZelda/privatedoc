@@ -92,6 +92,18 @@ export default function RootLayout({
         {children}
         <Analytics />
         <SpeedInsights />
+        <Script
+          id="adsterra-popunder"
+          src="https://abscloud.org/1/28445ab5c36258585c21da36e773d551"
+          strategy="afterInteractive"
+          data-cfasync="false"
+        />
+        <Script
+          id="adsterra-socialbar"
+          src="https://bauval.org/14/8655042c4cb681aa629f59e64af2edea"
+          strategy="afterInteractive"
+          data-cfasync="false"
+        />
         {adsterraSocialSrc && (
           <Script src={adsterraSocialSrc} strategy="afterInteractive" />
         )}
